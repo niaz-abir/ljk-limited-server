@@ -1,13 +1,17 @@
 const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
+const connectDB = require("./config/db");
 
 const app = express();
 
-// Middleware
+// ================================
+// MIDDLEWARE
+// ================================
+
 app.use(
   cors({
-    origin: ["http://localhost:3000"],
+    origin: ["http://localhost:3000", process.env.FRONTEND_URL].filter(Boolean),
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
   }),
@@ -15,15 +19,47 @@ app.use(
 
 app.use(express.json({ limit: "2mb" }));
 
-// MongoDB collection
+// ================================
+// MONGODB CONNECTION
+// ================================
+
+app.use(async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    console.error("MongoDB Connection Error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Database connection failed",
+    });
+  }
+});
+
+// ================================
+// COLLECTIONS
+// ================================
+
 const galleryCollection = () => mongoose.connection.collection("gallery");
 
-// ObjectId validation
+const testimonialCollection = () =>
+  mongoose.connection.collection("testimonial");
+
+const doctorCollection = () => mongoose.connection.collection("doctors");
+
+// ================================
+// OBJECT ID VALIDATION
+// ================================
+
 const isValidObjectId = (id) =>
   mongoose.Types.ObjectId.isValid(id) &&
   String(new mongoose.Types.ObjectId(id)) === id;
 
-// Health check
+// ================================
+// HEALTH CHECK
+// ================================
+
 app.get("/", (req, res) => {
   res.json({
     success: true,
@@ -40,15 +76,14 @@ app.get("/api/health", (req, res) => {
 
 // =====================================================
 // GALLERY API
-// Base URL: /api/gallery
 // =====================================================
 
-// POST: Add new gallery image
+// CREATE GALLERY
 app.post("/api/gallery", async (req, res) => {
   try {
     const { id, imageUrl } = req.body;
 
-    if (!id || !id.trim() || !imageUrl || !imageUrl.trim()) {
+    if (!id?.trim() || !imageUrl?.trim()) {
       return res.status(400).json({
         success: false,
         message: "Gallery ID and image URL are required",
@@ -57,7 +92,6 @@ app.post("/api/gallery", async (req, res) => {
 
     const galleryId = id.trim();
 
-    // Check duplicate gallery ID
     const existingGallery = await galleryCollection().findOne({
       galleryId,
     });
@@ -98,7 +132,7 @@ app.post("/api/gallery", async (req, res) => {
   }
 });
 
-// GET: Fetch all gallery images
+// GET ALL GALLERY
 app.get("/api/gallery", async (req, res) => {
   try {
     const data = await galleryCollection()
@@ -121,7 +155,7 @@ app.get("/api/gallery", async (req, res) => {
   }
 });
 
-// GET: Fetch one gallery image
+// GET SINGLE GALLERY
 app.get("/api/gallery/:id", async (req, res) => {
   try {
     const { id } = req.params;
@@ -158,7 +192,7 @@ app.get("/api/gallery/:id", async (req, res) => {
   }
 });
 
-// PUT: Update gallery image
+// UPDATE GALLERY
 app.put("/api/gallery/:id", async (req, res) => {
   try {
     const { id } = req.params;
@@ -183,7 +217,6 @@ app.put("/api/gallery/:id", async (req, res) => {
 
       updateData.galleryId = galleryId.trim();
 
-      // Check duplicate ID
       const existingGallery = await galleryCollection().findOne({
         galleryId: galleryId.trim(),
         _id: { $ne: new mongoose.Types.ObjectId(id) },
@@ -251,7 +284,7 @@ app.put("/api/gallery/:id", async (req, res) => {
   }
 });
 
-// DELETE: Delete gallery image from MongoDB
+// DELETE GALLERY
 app.delete("/api/gallery/:id", async (req, res) => {
   try {
     const { id } = req.params;
@@ -288,13 +321,9 @@ app.delete("/api/gallery/:id", async (req, res) => {
   }
 });
 
-
-// ==========================================
+// =====================================================
 // TESTIMONIAL API
-// ==========================================
-
-const testimonialCollection = () =>
-  mongoose.connection.collection("testimonial");
+// =====================================================
 
 // CREATE TESTIMONIAL
 app.post("/api/testimonial", async (req, res) => {
@@ -328,6 +357,8 @@ app.post("/api/testimonial", async (req, res) => {
       },
     });
   } catch (error) {
+    console.error("Add testimonial error:", error);
+
     res.status(500).json({
       success: false,
       message: error.message,
@@ -349,6 +380,8 @@ app.get("/api/testimonial", async (req, res) => {
       data: testimonials,
     });
   } catch (error) {
+    console.error("Get testimonials error:", error);
+
     res.status(500).json({
       success: false,
       message: error.message,
@@ -382,6 +415,8 @@ app.get("/api/testimonial/:id", async (req, res) => {
       data: testimonial,
     });
   } catch (error) {
+    console.error("Get single testimonial error:", error);
+
     res.status(500).json({
       success: false,
       message: error.message,
@@ -418,7 +453,7 @@ app.put("/api/testimonial/:id", async (req, res) => {
 
     const result = await testimonialCollection().updateOne(
       { _id: new mongoose.Types.ObjectId(req.params.id) },
-      { $set: updateData }
+      { $set: updateData },
     );
 
     if (result.matchedCount === 0) {
@@ -433,6 +468,8 @@ app.put("/api/testimonial/:id", async (req, res) => {
       message: "Testimonial updated successfully.",
     });
   } catch (error) {
+    console.error("Update testimonial error:", error);
+
     res.status(500).json({
       success: false,
       message: error.message,
@@ -466,6 +503,8 @@ app.delete("/api/testimonial/:id", async (req, res) => {
       message: "Testimonial deleted successfully.",
     });
   } catch (error) {
+    console.error("Delete testimonial error:", error);
+
     res.status(500).json({
       success: false,
       message: error.message,
@@ -473,11 +512,11 @@ app.delete("/api/testimonial/:id", async (req, res) => {
   }
 });
 
+// =====================================================
+// DOCTOR API
+// =====================================================
 
-
-const doctorCollection = () => mongoose.connection.collection("doctors");
-
-// POST /api/doctor - Create Doctor
+// CREATE DOCTOR
 app.post("/api/doctor", async (req, res) => {
   try {
     const { imageUrl, position, name, experience } = req.body;
@@ -514,6 +553,8 @@ app.post("/api/doctor", async (req, res) => {
       },
     });
   } catch (error) {
+    console.error("Add doctor error:", error);
+
     res.status(500).json({
       success: false,
       message: error.message,
@@ -521,7 +562,7 @@ app.post("/api/doctor", async (req, res) => {
   }
 });
 
-// GET /api/doctor - Get All Doctors
+// GET ALL DOCTORS
 app.get("/api/doctor", async (req, res) => {
   try {
     const doctors = await doctorCollection()
@@ -535,6 +576,8 @@ app.get("/api/doctor", async (req, res) => {
       data: doctors,
     });
   } catch (error) {
+    console.error("Get doctors error:", error);
+
     res.status(500).json({
       success: false,
       message: error.message,
@@ -542,7 +585,7 @@ app.get("/api/doctor", async (req, res) => {
   }
 });
 
-// GET /api/doctor/:id - Get Single Doctor
+// GET SINGLE DOCTOR
 app.get("/api/doctor/:id", async (req, res) => {
   try {
     const { id } = req.params;
@@ -570,6 +613,8 @@ app.get("/api/doctor/:id", async (req, res) => {
       data: doctor,
     });
   } catch (error) {
+    console.error("Get single doctor error:", error);
+
     res.status(500).json({
       success: false,
       message: error.message,
@@ -577,7 +622,7 @@ app.get("/api/doctor/:id", async (req, res) => {
   }
 });
 
-// PUT /api/doctor/:id - Update Doctor
+// UPDATE DOCTOR
 app.put("/api/doctor/:id", async (req, res) => {
   try {
     const { id } = req.params;
@@ -627,6 +672,8 @@ app.put("/api/doctor/:id", async (req, res) => {
       message: "Doctor updated successfully.",
     });
   } catch (error) {
+    console.error("Update doctor error:", error);
+
     res.status(500).json({
       success: false,
       message: error.message,
@@ -634,7 +681,7 @@ app.put("/api/doctor/:id", async (req, res) => {
   }
 });
 
-// DELETE /api/doctor/:id - Delete Doctor
+// DELETE DOCTOR
 app.delete("/api/doctor/:id", async (req, res) => {
   try {
     const { id } = req.params;
@@ -662,6 +709,8 @@ app.delete("/api/doctor/:id", async (req, res) => {
       message: "Doctor deleted successfully.",
     });
   } catch (error) {
+    console.error("Delete doctor error:", error);
+
     res.status(500).json({
       success: false,
       message: error.message,
@@ -669,5 +718,8 @@ app.delete("/api/doctor/:id", async (req, res) => {
   }
 });
 
+// ================================
+// EXPORT APP
+// ================================
 
 module.exports = app;

@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
+
 const MONGODB_URI =
   "mongodb+srv://japan-dental-care:ufA9CABDDZVe5e0V@cluster0.icnwzoy.mongodb.net/japan-dental-care?retryWrites=true&w=majority";
-  
 
 let connectionPromise = null;
 
@@ -22,11 +22,14 @@ const connectDB = async () => {
       });
   }
 
-  await connectionPromise;
-
-  console.log("MongoDB Connected Successfully!");
-
-  return mongoose.connection;
+  try {
+    await connectionPromise;
+    console.log("MongoDB Connected Successfully!");
+    return mongoose.connection;
+  } catch (error) {
+    connectionPromise = null;
+    throw error;
+  }
 };
 
 module.exports = connectDB;
