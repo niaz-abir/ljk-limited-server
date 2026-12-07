@@ -9,13 +9,28 @@ const app = express();
 // MIDDLEWARE
 // ================================
 
-app.use(
-  cors({
-    origin: ["http://localhost:3000", process.env.FRONTEND_URL].filter(Boolean),
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-  }),
-);
+// Allowed frontend origins
+const allowedOrigins = [
+  "http://localhost:3000",
+  "https://ljk-limited.vercel.app",
+  process.env.FRONTEND_URL,
+].filter(Boolean);
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(new Error(`CORS blocked for origin: ${origin}`));
+  },
+  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  optionsSuccessStatus: 204,
+};
+
+// CORS must be before database middleware and API routes
+app.use(cors(corsOptions));
 
 app.use(express.json({ limit: "2mb" }));
 
@@ -47,9 +62,6 @@ const testimonialCollection = () =>
   mongoose.connection.collection("testimonial");
 
 const doctorCollection = () => mongoose.connection.collection("doctors");
-// ================================
-// APPOINTMENT COLLECTION
-// ================================
 
 const appointmentCollection = () =>
   mongoose.connection.collection("appointments");
@@ -724,26 +736,15 @@ app.delete("/api/doctor/:id", async (req, res) => {
   }
 });
 
-
-
 // ================================
+// APPOINTMENT API
+// ================================
+
 // CREATE APPOINTMENT
-// POST /api/appointment
-// ================================
-
 app.post("/api/appointment", async (req, res) => {
   try {
-    const {
-      name,
-      phone,
-      service,
-      doctor,
-      date,
-      time,
-      message,
-    } = req.body;
+    const { name, phone, service, doctor, date, time, message } = req.body;
 
-    // Required field validation
     if (
       typeof name !== "string" ||
       !name.trim() ||
@@ -792,11 +793,8 @@ app.post("/api/appointment", async (req, res) => {
     });
   }
 });
-// ================================
-// GET ALL APPOINTMENTS
-// GET /api/appointment
-// ================================
 
+// GET ALL APPOINTMENTS
 app.get("/api/appointment", async (req, res) => {
   try {
     const appointments = await appointmentCollection()
@@ -818,11 +816,8 @@ app.get("/api/appointment", async (req, res) => {
     });
   }
 });
-// ================================
-// DELETE APPOINTMENT
-// DELETE /api/appointment/:id
-// ================================
 
+// DELETE APPOINTMENT
 app.delete("/api/appointment/:id", async (req, res) => {
   try {
     const { id } = req.params;
