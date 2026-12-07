@@ -47,6 +47,12 @@ const testimonialCollection = () =>
   mongoose.connection.collection("testimonial");
 
 const doctorCollection = () => mongoose.connection.collection("doctors");
+// ================================
+// APPOINTMENT COLLECTION
+// ================================
+
+const appointmentCollection = () =>
+  mongoose.connection.collection("appointments");
 
 // ================================
 // OBJECT ID VALIDATION
@@ -714,6 +720,141 @@ app.delete("/api/doctor/:id", async (req, res) => {
     res.status(500).json({
       success: false,
       message: error.message,
+    });
+  }
+});
+
+
+
+// ================================
+// CREATE APPOINTMENT
+// POST /api/appointment
+// ================================
+
+app.post("/api/appointment", async (req, res) => {
+  try {
+    const {
+      name,
+      phone,
+      service,
+      doctor,
+      date,
+      time,
+      message,
+    } = req.body;
+
+    // Required field validation
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      typeof phone !== "string" ||
+      !phone.trim() ||
+      typeof date !== "string" ||
+      !date.trim() ||
+      typeof time !== "string" ||
+      !time.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Name, phone, date and time are required.",
+      });
+    }
+
+    const appointment = {
+      name: name.trim(),
+      phone: phone.trim(),
+      service: typeof service === "string" ? service.trim() : "",
+      doctor: typeof doctor === "string" ? doctor.trim() : "",
+      date: date.trim(),
+      time: time.trim(),
+      message: typeof message === "string" ? message.trim() : "",
+      status: "pending",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    const result = await appointmentCollection().insertOne(appointment);
+
+    res.status(201).json({
+      success: true,
+      message: "Appointment booked successfully.",
+      data: {
+        _id: result.insertedId,
+        ...appointment,
+      },
+    });
+  } catch (error) {
+    console.error("Create appointment error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to book appointment.",
+    });
+  }
+});
+// ================================
+// GET ALL APPOINTMENTS
+// GET /api/appointment
+// ================================
+
+app.get("/api/appointment", async (req, res) => {
+  try {
+    const appointments = await appointmentCollection()
+      .find({})
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.status(200).json({
+      success: true,
+      count: appointments.length,
+      data: appointments,
+    });
+  } catch (error) {
+    console.error("Get appointments error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch appointments.",
+    });
+  }
+});
+// ================================
+// DELETE APPOINTMENT
+// DELETE /api/appointment/:id
+// ================================
+
+app.delete("/api/appointment/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid appointment ID.",
+      });
+    }
+
+    const result = await appointmentCollection().deleteOne({
+      _id: new mongoose.Types.ObjectId(id),
+    });
+
+    if (result.deletedCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Appointment not found.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Appointment deleted successfully.",
+    });
+  } catch (error) {
+    console.error("Delete appointment error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to delete appointment.",
     });
   }
 });
